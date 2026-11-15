@@ -23,6 +23,11 @@ on:
   schedule:
     - cron: "0 0 * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild and republish even if this version is already published"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -67,6 +72,8 @@ jobs:
         working-directory: ${{ matrix.sysext }}
         env:
           GH_TOKEN: ${{ github.token }}
+          SYSEXT: ${{ matrix.sysext }}
+          FORCE: ${{ inputs.force }}
         run: |
           set -euo pipefail
           case "$(uname -m)" in
@@ -81,12 +88,15 @@ jobs:
             echo "floating=$(cat version_id)-${arch}"
           } >> "${GITHUB_OUTPUT}"
 
-          # Pushes and manual runs always rebuild (the scripts may have changed).
-          # The nightly run only builds when the COPR has a new version.
-          if [[ "${GITHUB_EVENT_NAME}" == "schedule" ]]; then
+          # Only build when this version is missing from ghcr.io or the release.
+          # PRs always build (validation only, nothing is published); a manual
+          # run with `force` rebuilds and republishes anyway.
+          if [[ "${GITHUB_EVENT_NAME}" != "pull_request" && "${FORCE}" != "true" ]]; then
             echo "${GH_TOKEN}" | oras login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin
-            if oras manifest fetch "${ref}:${tag}" > /dev/null 2>&1; then
-              echo "${ref}:${tag} is already published, skipping" | tee -a "${GITHUB_STEP_SUMMARY}"
+            raw="${SYSEXT}-${tag}.raw"
+            if oras manifest fetch "${ref}:${tag}" > /dev/null 2>&1 &&
+              gh release view "${SYSEXT}" --json assets --jq '.assets[].name' 2> /dev/null | grep -xF "${raw}" > /dev/null; then
+              echo "${ref}:${tag} and ${raw} are already published, skipping" | tee -a "${GITHUB_STEP_SUMMARY}"
               echo "skip=true" >> "${GITHUB_OUTPUT}"
             fi
           fi
