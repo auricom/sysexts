@@ -166,4 +166,11 @@ jobs:
             done
 
           list > SHA256SUMS
-          gh release upload "${SYSEXT}" SHA256SUMS "${SYSEXT}/${SYSEXT}.conf" --clobber
+          # Only replace assets whose content changed, so the release dates stay meaningful
+          for f in SHA256SUMS "${SYSEXT}/${SYSEXT}.conf"; do
+            if gh release download "${SYSEXT}" --pattern "$(basename "${f}")" --output - 2> /dev/null | cmp -s - "${f}"; then
+              echo "$(basename "${f}") unchanged"
+            else
+              gh release upload "${SYSEXT}" "${f}" --clobber
+            fi
+          done
