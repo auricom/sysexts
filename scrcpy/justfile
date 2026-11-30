@@ -1,0 +1,19 @@
+name := "scrcpy"
+copr_repos := "zeno/scrcpy"
+version_package := "scrcpy"
+
+# dnf only resolves what base-atomic lacks, but some derived images (Zirconium)
+# drop libavdevice-free: ship it and its library closure explicitly
+packages := "
+scrcpy
+libavdevice-free
+libraw1394
+libavc1394
+libiec61883
+libdc1394
+libcaca
+libklvanc
+freeglut
+"
+
+import '../sysext.just'
