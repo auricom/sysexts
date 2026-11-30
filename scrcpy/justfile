@@ -17,3 +17,19 @@ freeglut
 "
 
 import '../sysext.just'
+
+# libavdevice-free pins the exact ffmpeg-free release, so dnf also pulls the
+# rest of the stack. Shipping it would shadow, and later go stale against, the
+# host's copies: drop it and keep only libavdevice
+host_packages := "ffmpeg-free libavcodec-free libavfilter-free libavformat-free libavutil-free libswresample-free libswscale-free openapv-libs"
+
+download-manual arch=arch:
+    #!/bin/bash
+    set -euo pipefail
+    if [[ -n "{{debug}}" ]]; then
+      set -x
+    fi
+
+    for p in {{host_packages}}; do
+        rm -f rpms/${p}-[0-9]*.rpm
+    done
