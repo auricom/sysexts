@@ -3,6 +3,7 @@ packages := "resilio-sync"
 
 # Resilio only publishes a signed RPM repository, no .repo file
 pre_commands := "rpm --import https://linux-packages.resilio.com/resilio-sync/key.asc && printf '[resilio-sync]\\nname=Resilio Sync\\nbaseurl=https://linux-packages.resilio.com/resilio-sync/rpm/" + arch + "\\nenabled=1\\ngpgcheck=1\\ngpgkey=https://linux-packages.resilio.com/resilio-sync/key.asc\\n' > /etc/yum.repos.d/resilio-sync.repo"
+upstream_repo := "https://linux-packages.resilio.com/resilio-sync/rpm/$basearch"
 
 # Install the sysusers.d and tmpfiles.d snippets from this directory
 files := "usr"

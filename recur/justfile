@@ -29,6 +29,26 @@ download-manual arch=arch:
     curl -fsSL -O "{{repo}}/releases/download/${tag}/${rpm}"
     curl -fsSL "{{repo}}/releases/download/${tag}/SHA256SUMS" | grep -F "  ${rpm}" | sha256sum -c -
 
+# Only fetch the start of the RPM: rpm reads its version from the header
+upstream-version fedora arch=arch:
+    #!/bin/bash
+    set -euo pipefail
+    if [[ -n "{{debug}}" ]]; then
+      set -x
+    fi
+
+    case "{{arch}}" in
+        x86_64) upstream_arch="amd64" ;;
+        aarch64) upstream_arch="arm64" ;;
+        *) echo "Unsupported architecture: {{arch}}" >&2; exit 1 ;;
+    esac
+    tag="$(curl -fsSL -o /dev/null -w '%{url_effective}' "{{repo}}/releases/latest")"
+    tag="${tag##*/}"
+    header="$(mktemp)"
+    trap 'rm -f "${header}"' EXIT
+    curl -fsSL -r 0-1048575 -o "${header}" "{{repo}}/releases/download/${tag}/Recur-${tag#v}-linux-${upstream_arch}.rpm"
+    rpm -qp --queryformat '%{VERSION}-%{RELEASE}\n' "${header}" 2> /dev/null
+
 version:
     #!/bin/bash
     set -euo pipefail
