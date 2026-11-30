@@ -69,6 +69,10 @@ pre_commands := ""
 # Install weak dependencies by default
 dnf_weak_deps := ""
 
+# Only download dependencies missing from the base image by default. Set to
+# download the full closure, for sysexts that bundle their own libraries
+dnf_alldeps := ""
+
 # Do not exclude any dependency by default
 exclude_packages := ""
 
@@ -292,6 +296,9 @@ download-rpms target arch=arch:
     dnf_opts=""
     if [[ "{{dnf_weak_deps}}" == false ]]; then
         dnf_opts="--setopt=install_weak_deps=False"
+    fi
+    if [[ -n "{{dnf_alldeps}}" ]]; then
+        dnf_opts+=" --alldeps"
     fi
     if [[ -n "{{exclude_packages}}" ]]; then
         excluded_packages="$(echo "{{exclude_packages}}" | xargs)"

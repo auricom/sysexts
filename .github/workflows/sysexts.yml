@@ -9,6 +9,7 @@ on:
       - "recur/**"
       - "resilio-sync/**"
       - "1password-gui/**"
+      - "scrcpy/**"
   push:
     branches:
       - "main"
@@ -19,6 +20,7 @@ on:
       - "recur/**"
       - "resilio-sync/**"
       - "1password-gui/**"
+      - "scrcpy/**"
   # Upstreams get new releases without any commit here
   schedule:
     - cron: "0 0 * * *"
@@ -44,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sysext: ["zen-browser", "recur", "resilio-sync", "1password-gui"]
+        sysext: ["zen-browser", "recur", "resilio-sync", "1password-gui", "scrcpy"]
         fedora: ["45"]
         runner: 
           - "ubuntu-26.04"
@@ -59,7 +61,7 @@ jobs:
       - uses: oras-project/setup-oras@v1
 
       - name: "Install build tools"
-        run: sudo apt-get update && sudo apt-get install -y cpio erofs-utils jq rpm rpm2cpio
+        run: sudo apt-get update && sudo apt-get install -y binutils cpio erofs-utils jq rpm rpm2cpio
 
       # The whole build runs as root: files created with sudo can not be
       # relabeled by a rootless podman. podman is preinstalled on the runners.
@@ -149,7 +151,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        sysext: ["zen-browser", "recur", "resilio-sync", "1password-gui"]
+        sysext: ["zen-browser", "recur", "resilio-sync", "1password-gui", "scrcpy"]
     steps:
       - uses: actions/checkout@v6
 

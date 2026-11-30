@@ -1,0 +1,106 @@
+name := "scrcpy"
+packages := "scrcpy"
+version_package := "scrcpy"
+copr_repos := "zeno/scrcpy"
+
+# Bundle every library scrcpy needs, never rely on the host's
+dnf_alldeps := "true"
+
+# ffmpeg-free only decodes H.264 through openh264, which the sysext can not
+# ship: use RPM Fusion's ffmpeg-libs and its native decoders instead
+rpm_fusion_repos := "free"
+exclude_packages := "ffmpeg-free libavcodec-free libavdevice-free libavfilter-free libavformat-free libavutil-free libpostproc-free libswresample-free libswscale-free"
+
+import '../sysext.just'
+
+prefix := "/usr/lib/scrcpy"
+
+# glibc must come from the host: it has to match its ld.so
+glibc := "ld-linux-x86-64.so.2 ld-linux-aarch64.so.1 libc.so.6 libm.so.6 libmvec.so.1 libpthread.so.0 libdl.so.2 librt.so.1 libresolv.so.2 libutil.so.1 libanl.so.1"
+
+# Libraries SDL3 dlopens for its Wayland, X11 and PulseAudio backends. GL, EGL
+# and Vulkan drivers come from the host if any (SDL falls back to software)
+dlopen := "libwayland-client.so.0 libwayland-cursor.so.0 libwayland-egl.so.1 libxkbcommon.so.0 libdecor-0.so.0 libX11.so.6 libX11-xcb.so.1 libXext.so.6 libXcursor.so.1 libXfixes.so.3 libXi.so.6 libXrandr.so.2 libpulse.so.0 libdbus-1.so.3 libudev.so.1"
+
+# Install scrcpy and android-tools in /usr/lib/scrcpy with their library closure,
+# behind wrappers that only load the bundled libraries
+install-rpms:
+    #!/bin/bash
+    set -euo pipefail
+    if [[ -n "{{debug}}" ]]; then
+      set -x
+    fi
+
+    if [[ "${UID}" == "0" ]]; then
+        SUDO=""
+    else
+        SUDO="sudo"
+    fi
+
+    staging="$(mktemp -d)"
+    trap '${SUDO} rm -rf "${staging}"' EXIT
+
+    echo "📦 Extracting $(ls rpms/*.rpm | wc -l) packages"
+    for rpm in rpms/*.rpm; do
+        rpm2cpio "${rpm}" | (cd "${staging}" && ${SUDO} cpio -idm &> /dev/null)
+    done
+
+    cd rootfs
+    for rpm in ../rpms/scrcpy-[0-9]*.rpm ../rpms/android-tools-[0-9]*.rpm; do
+        rpm2cpio "${rpm}" | ${SUDO} cpio -idm --quiet
+    done
+    ${SUDO} rm -rf usr/lib/.build-id
+
+    bin="usr/lib/scrcpy/bin"
+    lib="usr/lib/scrcpy/lib"
+    ${SUDO} install -d -m 0755 "${bin}" "${lib}/libdecor"
+    ${SUDO} tee usr/lib/scrcpy/run > /dev/null <<'EOF'
+    #!/bin/sh
+    export LD_LIBRARY_PATH={{prefix}}/lib
+    export LIBDECOR_PLUGIN_DIR={{prefix}}/lib/libdecor
+    export SDL_AUDIO_DRIVER="${SDL_AUDIO_DRIVER:-pulseaudio}"
+    exec "{{prefix}}/bin/${0##*/}" "$@"
+    EOF
+    ${SUDO} chmod 0755 usr/lib/scrcpy/run
+
+    for f in usr/bin/*; do
+        if [[ "$(head -c 4 "${f}")" == $'\x7fELF' ]]; then
+            ${SUDO} mv "${f}" "${bin}/"
+            ${SUDO} ln -s ../lib/scrcpy/run "${f}"
+        fi
+    done
+
+    needed() {
+        local n
+        for n in $(readelf -d "${1}" | sed -n 's/.*(NEEDED).*\[\(.*\)\]$/\1/p'); do
+            bundle "${n}"
+        done
+    }
+    bundle() {
+        local src
+        if [[ " {{glibc}} " == *" ${1} "* || -e "${lib}/${1}" ]]; then
+            return 0
+        fi
+        src="$(find "${staging}/usr/lib64" -maxdepth 1 -name "${1}" -print -quit)"
+        if [[ -z "${src}" ]]; then
+            src="$(find "${staging}/usr/lib64" -name "${1}" -print -quit)"
+        fi
+        if [[ -z "${src}" ]]; then
+            echo "❌ ${1} is not in any downloaded package"
+            exit 1
+        fi
+        ${SUDO} cp -L "${src}" "${lib}/${1}"
+        needed "${lib}/${1}"
+    }
+
+    for f in "${bin}"/*; do
+        needed "${f}"
+    done
+    for n in {{dlopen}}; do
+        bundle "${n}"
+    done
+    ${SUDO} cp "${staging}/usr/lib64/libdecor/plugins-1/libdecor-cairo.so" "${lib}/libdecor/"
+    needed "${lib}/libdecor/libdecor-cairo.so"
+
+    ${SUDO} cp -a "${staging}/usr/share/licenses" usr/lib/scrcpy/licenses
+    echo "📚 Bundled $(ls "${lib}" | wc -l) libraries ($(du -sh "${lib}" | cut -f1))"

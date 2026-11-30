@@ -2,7 +2,7 @@
 
 ## Build
 
-Install `cpio erofs-utils jq just podman` (plus `rpm rpm2cpio curl` for `recur` and `1password-gui`), then, for the `zen-browser`, `recur`, `resilio-sync` or `1password-gui` directory:
+Install `cpio erofs-utils jq just podman` (plus `rpm rpm2cpio curl` for `recur` and `1password-gui`, `rpm2cpio binutils` for `scrcpy`), then, for the `zen-browser`, `recur`, `resilio-sync`, `1password-gui` or `scrcpy` directory:
 
 ```sh
 cd zen-browser
@@ -29,7 +29,7 @@ box with `distrobox rm sysext-builder`.
 
 ## Publishing
 
-`.github/workflows/sysexts.yml` builds `zen-browser`, `recur`, `resilio-sync` and `1password-gui` for Fedora 43, 44 and 45
+`.github/workflows/sysexts.yml` builds `zen-browser`, `recur`, `resilio-sync`, `1password-gui` and `scrcpy` for Fedora 43, 44 and 45
 on x86_64 and aarch64, and pushes each build as an OCI artifact to
 `ghcr.io/auricom/sysexts/<name>`:
 
