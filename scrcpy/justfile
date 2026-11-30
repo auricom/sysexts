@@ -2,6 +2,7 @@ name := "scrcpy"
 packages := "scrcpy"
 version_package := "scrcpy"
 copr_repos := "zeno/scrcpy"
+upstream_repo := "https://download.copr.fedorainfracloud.org/results/zeno/scrcpy/fedora-$releasever-$basearch/"
 
 # Bundle every library scrcpy needs, never rely on the host's
 dnf_alldeps := "true"

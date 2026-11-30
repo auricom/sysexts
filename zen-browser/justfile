@@ -1,6 +1,7 @@
 name := "zen-browser"
 packages := "zen-browser"
 copr_repos := "sneexy/zen-browser"
+upstream_repo := "https://download.copr.fedorainfracloud.org/results/sneexy/zen-browser/fedora-$releasever-$basearch/"
 
 import '../sysext.just'
 

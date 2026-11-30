@@ -48,6 +48,10 @@ packages := ""
 # Package to use to set the version for a sysext
 version_package := ""
 
+# dnf repository holding the version package (may use $releasever and
+# $basearch), to look up new versions without downloading anything
+upstream_repo := ""
+
 # Do not enable additional repos by default
 enable_repos := ""
 
@@ -418,6 +422,25 @@ version:
     # Only one package listed, let's use its version
     rpm="$(ls rpms/${packages[0]}*.rpm | sort -h | head -1)"
     package_version "${rpm}"
+
+# Print the latest upstream version, formatted like the 'version' file, without
+# downloading the packages. Override it when the sysext is not built from a repo
+upstream-version fedora arch=arch:
+    #!/bin/bash
+    set -euo pipefail
+    if [[ -n "{{debug}}" ]]; then
+      set -x
+    fi
+
+    if [[ -z '{{upstream_repo}}' ]]; then
+        echo "Set 'upstream_repo' or define the 'upstream-version' recipe in your justfile for this sysext." >&2
+        exit 1
+    fi
+    package="{{version_package}}"
+    podman run --rm --arch={{arch}} "quay.io/fedora/fedora:{{fedora}}" \
+        dnf repoquery -q --repofrompath='upstream,{{upstream_repo}}' --repo=upstream \
+        --latest-limit=1 --qf '%{epoch}-%{version}-%{release}\n' "${package:-{{name}}}" |
+        sed 's/^0-//' | grep .
 
 # Generate 'inputs' files for change detection in CI
 inputs target arch=arch:

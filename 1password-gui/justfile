@@ -39,6 +39,19 @@ download-manual arch=arch:
     rpmkeys --dbpath "${PWD}/rpmdb" --define '_pkgverify_level all' -K 1password-latest.rpm
     rm -rf rpmdb 1password.asc
 
+# Only fetch the start of the RPM: rpm reads its version from the header
+upstream-version fedora arch=arch:
+    #!/bin/bash
+    set -euo pipefail
+    if [[ -n "{{debug}}" ]]; then
+      set -x
+    fi
+
+    header="$(mktemp)"
+    trap 'rm -f "${header}"' EXIT
+    curl -fsSL -r 0-1048575 -o "${header}" "{{rpm_url}}"
+    rpm -qp --queryformat '%{VERSION}-%{RELEASE}\n' "${header}" 2> /dev/null
+
 version:
     #!/bin/bash
     set -euo pipefail

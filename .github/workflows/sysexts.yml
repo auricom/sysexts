@@ -40,13 +40,52 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Scheduled runs only start build jobs for sysexts with a new upstream version
+  plan:
+    name: "Pick sysexts to build"
+    runs-on: ubuntu-26.04
+    outputs:
+      sysexts: ${{ steps.plan.outputs.sysexts }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: extractions/setup-just@v3
+
+      - name: "Check upstream versions"
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Keep in sync with the build matrix
+          FEDORA: "45"
+        run: |
+          set -euo pipefail
+          # simplify: only checks this runner's arch, add an arch loop when arm64 builds are enabled
+          case "$(uname -m)" in
+            x86_64) arch="x86-64" ;;
+            aarch64) arch="arm64" ;;
+          esac
+          todo=()
+          for s in zen-browser recur resilio-sync 1password-gui scrcpy; do
+            # Any failure to look up the version builds the sysext, the build job checks again
+            if [[ "${GITHUB_EVENT_NAME}" == "schedule" ]] &&
+              version="$(cd "${s}" && just upstream-version "${FEDORA}")" &&
+              gh release view "${s}" --json assets --jq '.assets[].name' | grep -qxF "${s}-${version}-${FEDORA}-${arch}.raw"; then
+              echo "${s} ${version} is already published, skipping" | tee -a "${GITHUB_STEP_SUMMARY}"
+            else
+              todo+=("${s}")
+            fi
+          done
+          echo "sysexts=$(jq -cn '$ARGS.positional' --args "${todo[@]}")" | tee -a "${GITHUB_OUTPUT}"
+
   build:
     name: "${{ matrix.sysext }} (Fedora ${{ matrix.fedora }}, ${{ matrix.runner }})"
+    needs: plan
+    if: needs.plan.outputs.sysexts != '[]'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        sysext: ["zen-browser", "recur", "resilio-sync", "1password-gui", "scrcpy"]
+        sysext: ${{ fromJSON(needs.plan.outputs.sysexts) }}
         fedora: ["45"]
         runner: 
           - "ubuntu-26.04"
@@ -146,12 +185,12 @@ jobs:
   # Runs once after every build job: sysupdate reads SHA256SUMS to list the images
   index:
     name: "Release index (${{ matrix.sysext }})"
-    needs: build
+    needs: [plan, build]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        sysext: ["zen-browser", "recur", "resilio-sync", "1password-gui", "scrcpy"]
+        sysext: ${{ fromJSON(needs.plan.outputs.sysexts) }}
     steps:
       - uses: actions/checkout@v6
 
