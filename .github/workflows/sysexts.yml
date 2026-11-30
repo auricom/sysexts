@@ -61,7 +61,7 @@ jobs:
       - uses: oras-project/setup-oras@v1
 
       - name: "Install build tools"
-        run: sudo apt-get update && sudo apt-get install -y cpio erofs-utils jq rpm rpm2cpio
+        run: sudo apt-get update && sudo apt-get install -y binutils cpio erofs-utils jq rpm rpm2cpio
 
       # The whole build runs as root: files created with sudo can not be
       # relabeled by a rootless podman. podman is preinstalled on the runners.

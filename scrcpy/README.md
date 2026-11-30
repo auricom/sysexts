@@ -1,14 +1,18 @@
 # scrcpy
 
-[scrcpy](https://github.com/Genymobile/scrcpy), packaged from the [`zeno/scrcpy`](https://copr.fedorainfracloud.org/coprs/zeno/scrcpy/) COPR (scrcpy is not in Fedora). `android-tools` (`adb`, `fastboot`) comes along as a dependency.
+[scrcpy](https://github.com/Genymobile/scrcpy), packaged from the [`zeno/scrcpy`](https://copr.fedorainfracloud.org/coprs/zeno/scrcpy/) COPR (scrcpy is not in Fedora), with `android-tools` (`adb`, `fastboot`, …). The sysext is self-contained: it assumes no library on the host besides glibc.
 
-- `dnf` only downloads what base-atomic lacks. Some derived images (Zirconium) drop `libavdevice-free`, so the justfile lists it and its library closure explicitly. `libavdevice-free` pins the exact `ffmpeg-free` release, which makes `dnf` pull the rest of the stack too: `download-manual` drops those RPMs so scrcpy uses the host's `libavcodec` and the sysext never shadows it. `libavdevice` only has to match the host's ffmpeg major version (`.so.63`).
-- The packages the sysext does ship (`android-tools`, `protobuf-cpp`, `libavdevice-free`, the 1394/caca/klvanc/glut libraries) are frozen at build time. CI only republishes when the scrcpy version changes. Run the workflow manually with `force` to pick up their updates sooner. `protobuf-cpp` does shadow the host's copy when the host has it (base-atomic does not).
-- Fedora's `ffmpeg-free` decodes H.264 through `libopenh264`. The host needs the real `openh264` (from the `fedora-cisco-openh264` repo), not the `noopenh264` stub. The sysext does not ship it.
-- USB access to the device comes from systemd's `70-uaccess.rules`: no extra udev rules needed. Enable USB debugging on the phone.
+- `dnf` downloads the full dependency closure (`dnf_alldeps`), not only what the base image lacks. `install-rpms` keeps only the ELF libraries the binaries need, plus the ones SDL3 `dlopen`s for Wayland, X11, PulseAudio and libdecor. They go to `/usr/lib/scrcpy/lib`, so the sysext never shadows a host library and the host never feeds scrcpy a mismatched one.
+- Every ELF from the two packages moves to `/usr/lib/scrcpy/bin`. `/usr/bin/<tool>` is a symlink to `/usr/lib/scrcpy/run`, which sets `LD_LIBRARY_PATH` and runs the real binary.
+- ffmpeg comes from RPM Fusion's `ffmpeg-libs`: Fedora's `ffmpeg-free` only decodes H.264 through `openh264`, which can not be bundled. This means the published image redistributes RPM Fusion's ffmpeg.
+- Not bundled: glibc, and GPU drivers (`libEGL`/`libGL` and their vendor libraries come from the host when present; SDL falls back to software rendering otherwise).
+- Audio defaults to `SDL_AUDIO_DRIVER=pulseaudio` (works with `pipewire-pulse`): the bundled `libpipewire` would need its plugins at host paths.
+- USB access to the device comes from systemd's `70-uaccess.rules`. Enable USB debugging on the phone.
+- The bundled libraries are frozen at build time and only affect scrcpy and adb. CI republishes when the scrcpy version changes; run the workflow with `force` to refresh them sooner.
+- License texts of the bundled packages are in `/usr/lib/scrcpy/licenses`.
 
 ## Status
 
-Download stage built for Fedora 45 x86_64 (scrcpy 5.0.1). The extracted `scrcpy --version` and `adb version` run on a Zirconium 45 host with every library resolved.
+Built for Fedora 45 x86_64 (scrcpy 5.0.1) up to `validate`: 380 libraries, 277 MiB uncompressed, ~165 MiB compressed. In a `fedora-minimal:45` container (no SDL, ffmpeg, Wayland, Pulse or libusb), every bundled library resolves inside the bundle, `adb` and `fastboot` run, and `scrcpy` starts the adb server. On a Wayland host, the bundled SDL3 opens a window on Wayland and X11, PulseAudio initializes, and `libavcodec` has native H.264, HEVC and AV1 decoders.
 
-Not tested: building the `.raw` locally, merging the sysext, mirroring a device, and aarch64.
+Not tested: the SELinux relabel and EROFS steps, merging the sysext, mirroring a device, and aarch64.

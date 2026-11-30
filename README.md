@@ -2,7 +2,7 @@
 
 ## Build
 
-Install `cpio erofs-utils jq just podman` (plus `rpm rpm2cpio curl` for `recur` and `1password-gui`), then, for the `zen-browser`, `recur`, `resilio-sync`, `1password-gui` or `scrcpy` directory:
+Install `cpio erofs-utils jq just podman` (plus `rpm rpm2cpio curl` for `recur` and `1password-gui`, `rpm2cpio binutils` for `scrcpy`), then, for the `zen-browser`, `recur`, `resilio-sync`, `1password-gui` or `scrcpy` directory:
 
 ```sh
 cd zen-browser
