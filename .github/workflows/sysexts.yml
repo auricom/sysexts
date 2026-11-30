@@ -40,7 +40,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Scheduled runs only start build jobs for sysexts with a new upstream version
+  # Only start build jobs for sysexts with a new upstream version. PRs always
+  # build everything (validation only), and so does a manual run with `force`
   plan:
     name: "Pick sysexts to build"
     runs-on: ubuntu-26.04
@@ -55,6 +56,7 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
           # Keep in sync with the build matrix
           FEDORA: "45"
         run: |
@@ -67,7 +69,7 @@ jobs:
           todo=()
           for s in zen-browser recur resilio-sync 1password-gui scrcpy; do
             # Any failure to look up the version builds the sysext, the build job checks again
-            if [[ "${GITHUB_EVENT_NAME}" == "schedule" ]] &&
+            if [[ "${GITHUB_EVENT_NAME}" != "pull_request" && "${FORCE}" != "true" ]] &&
               version="$(cd "${s}" && just upstream-version "${FEDORA}")" &&
               gh release view "${s}" --json assets --jq '.assets[].name' | grep -qxF "${s}-${version}-${FEDORA}-${arch}.raw"; then
               echo "${s} ${version} is already published, skipping" | tee -a "${GITHUB_STEP_SUMMARY}"
