@@ -9,6 +9,7 @@ on:
       - "recur/**"
       - "resilio-sync/**"
       - "1password-gui/**"
+      - "1password-cli/**"
       - "scrcpy/**"
   push:
     branches:
@@ -20,6 +21,7 @@ on:
       - "recur/**"
       - "resilio-sync/**"
       - "1password-gui/**"
+      - "1password-cli/**"
       - "scrcpy/**"
   # Upstreams get new releases without any commit here
   schedule:
@@ -67,7 +69,7 @@ jobs:
             aarch64) arch="arm64" ;;
           esac
           todo=()
-          for s in zen-browser recur resilio-sync 1password-gui scrcpy; do
+          for s in zen-browser recur resilio-sync 1password-gui 1password-cli scrcpy; do
             # Any failure to look up the version builds the sysext, the build job checks again
             if [[ "${GITHUB_EVENT_NAME}" != "pull_request" && "${FORCE}" != "true" ]] &&
               version="$(cd "${s}" && just upstream-version "${FEDORA}")" &&
