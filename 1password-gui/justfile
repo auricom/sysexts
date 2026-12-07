@@ -12,9 +12,10 @@ quay.io/fedora-ostree-desktops/base-atomic:45 x86_64
 files := "usr"
 
 rpm_url := "https://downloads.1password.com/linux/rpm/stable/x86_64/1password-latest.rpm"
+cli_rpm_url := "https://downloads.1password.com/linux/rpm/stable/x86_64/1password-cli-latest.x86_64.rpm"
 key_url := "https://downloads.1password.com/linux/keys/1password.asc"
 
-# Download the upstream RPM and refuse to build unless its signature verifies
+# Download the upstream RPMs and refuse to build unless their signatures verify
 download-manual arch=arch:
     #!/bin/bash
     set -euo pipefail
@@ -27,19 +28,20 @@ download-manual arch=arch:
         exit 1
     fi
 
-    echo "⬇️ Downloading 1password-latest.rpm"
+    echo "⬇️ Downloading 1password-latest.rpm and 1password-cli-latest.x86_64.rpm"
     mkdir rpms
     cd rpms
     curl -fsSL -O "{{rpm_url}}"
+    curl -fsSL -O "{{cli_rpm_url}}"
     curl -fsSL -o 1password.asc "{{key_url}}"
 
     echo "🔏 Verifying RPM signature"
     mkdir rpmdb
     rpmkeys --dbpath "${PWD}/rpmdb" --import 1password.asc
-    rpmkeys --dbpath "${PWD}/rpmdb" --define '_pkgverify_level all' -K 1password-latest.rpm
+    rpmkeys --dbpath "${PWD}/rpmdb" --define '_pkgverify_level all' -K 1password-latest.rpm 1password-cli-latest.x86_64.rpm
     rm -rf rpmdb 1password.asc
 
-# Only fetch the start of the RPM: rpm reads its version from the header
+# Only fetch the start of the RPMs: rpm reads their version from the header
 upstream-version fedora arch=arch:
     #!/bin/bash
     set -euo pipefail
@@ -49,8 +51,11 @@ upstream-version fedora arch=arch:
 
     header="$(mktemp)"
     trap 'rm -f "${header}"' EXIT
-    curl -fsSL -r 0-1048575 -o "${header}" "{{rpm_url}}"
-    rpm -qp --queryformat '%{VERSION}-%{RELEASE}\n' "${header}" 2> /dev/null
+    v() {
+        curl -fsSL -r 0-1048575 -o "${header}" "${1}"
+        rpm -qp --queryformat '%{VERSION}-%{RELEASE}' "${header}" 2> /dev/null
+    }
+    echo "$(v "{{rpm_url}}")_op$(v "{{cli_rpm_url}}")"
 
 version:
     #!/bin/bash
@@ -59,7 +64,9 @@ version:
       set -x
     fi
 
-    rpm -qp --queryformat '%{VERSION}-%{RELEASE}' rpms/1password-latest.rpm > ./version
+    # Include the CLI version so a new op release alone triggers a rebuild
+    q() { rpm -qp --queryformat '%{VERSION}-%{RELEASE}' "${1}"; }
+    echo "$(q rpms/1password-latest.rpm)_op$(q rpms/1password-cli-latest.x86_64.rpm)" > ./version
 
 install-manual:
     #!/bin/bash
@@ -78,6 +85,8 @@ install-manual:
 
     echo "📦 Extracting 1password-latest.rpm"
     rpm2cpio ../rpms/1password-latest.rpm | ${SUDO} cpio -idm &> /dev/null
+    echo "📦 Extracting 1password-cli-latest.x86_64.rpm"
+    rpm2cpio ../rpms/1password-cli-latest.x86_64.rpm | ${SUDO} cpio -idm &> /dev/null
 
     # sysexts can not ship /opt: move 1Password to /usr/lib/1Password
     ${SUDO} install -d -m 0755 usr/lib usr/bin
@@ -96,6 +105,10 @@ install-manual:
     # usr/lib/sysusers.d/1password-gui.conf
     ${SUDO} chgrp 1500 usr/lib/1Password/1Password-BrowserSupport
     ${SUDO} chmod 2755 usr/lib/1Password/1Password-BrowserSupport
+
+    # op only talks to the desktop app when setgid onepassword-cli
+    ${SUDO} chgrp 1502 usr/bin/op
+    ${SUDO} chmod 2755 usr/bin/op
 
     if [[ -f usr/lib/1Password/1password-mcp ]]; then
         ${SUDO} chgrp 1501 usr/lib/1Password/1password-mcp
