@@ -1,6 +1,6 @@
 # scrcpy
 
-[scrcpy](https://github.com/Genymobile/scrcpy), packaged from the [`zeno/scrcpy`](https://copr.fedorainfracloud.org/coprs/zeno/scrcpy/) COPR (scrcpy is not in Fedora), with `android-tools` (`adb`, `fastboot`, …). The sysext is self-contained: it assumes no library on the host besides glibc.
+[scrcpy](https://github.com/Genymobile/scrcpy), packaged from the [`boobaa/scrcpy`](https://copr.fedorainfracloud.org/coprs/boobaa/scrcpy/) COPR (scrcpy is not in Fedora), with `android-tools` (`adb`, `fastboot`, …). The sysext is self-contained: it assumes no library on the host besides glibc.
 
 - `dnf` downloads the full dependency closure (`dnf_alldeps`), not only what the base image lacks. `install-rpms` keeps only the ELF libraries the binaries need, plus the ones SDL3 `dlopen`s for Wayland, X11, PulseAudio and libdecor. They go to `/usr/lib/scrcpy/lib`, so the sysext never shadows a host library and the host never feeds scrcpy a mismatched one.
 - Every ELF from the two packages moves to `/usr/lib/scrcpy/bin`. `/usr/bin/<tool>` is a symlink to `/usr/lib/scrcpy/run`, which sets `LD_LIBRARY_PATH` and runs the real binary.
